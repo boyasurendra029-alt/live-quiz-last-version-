@@ -1,0 +1,237 @@
+@import "tailwindcss";
+
+/* Bundled Noto Sans Telugu weights for crisp offline Telugu + Latin numerals */
+@font-face {
+  font-family: 'Noto Sans Telugu';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/noto-sans-telugu-telugu-500-normal.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'Noto Sans Telugu';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/noto-sans-telugu-telugu-700-normal.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'Noto Sans Telugu';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/noto-sans-telugu-telugu-800-normal.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'Noto Sans Telugu';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/noto-sans-telugu-telugu-900-normal.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'Noto Sans Telugu';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/noto-sans-telugu-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Noto Sans Telugu';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/noto-sans-telugu-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Noto Sans Telugu';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/noto-sans-telugu-latin-800-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Noto Sans Telugu';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/noto-sans-telugu-latin-900-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --font-display: 'Outfit', 'Noto Sans Telugu', sans-serif;
+  --font-telugu: 'Noto Sans Telugu', 'Outfit', sans-serif;
+  --gold: #ffd452;
+  --gold-deep: #d98800;
+  --gold-soft: #fff2b8;
+  --stage-bg: #07041c;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-telugu);
+  background: var(--stage-bg);
+  color: #ffffff;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature KBC chamfered option polygon */
+.kbc-hex-outer {
+  clip-path: polygon(30px 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 30px 100%, 0 50%);
+}
+.kbc-hex-inner {
+  clip-path: polygon(28px 0, calc(100% - 28px) 0, 100% 50%, calc(100% - 28px) 100%, 28px 100%, 0 50%);
+}
+
+.kbc-hex-outer-sm {
+  clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 50%, calc(100% - 20px) 100%, 20px 100%, 0 50%);
+}
+.kbc-hex-inner-sm {
+  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0 50%);
+}
+
+/* Subtle broadcast sheen across question card */
+@keyframes card-sheen {
+  0%, 60% { transform: translateX(-140%) skewX(-18deg); }
+  100% { transform: translateX(480%) skewX(-18deg); }
+}
+.animate-card-sheen {
+  animation: card-sheen 5.5s ease-in-out infinite;
+}
+
+@keyframes winner-pop {
+  0% { opacity: 0; transform: scale(0.76) translateY(16px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.animate-winner-pop {
+  animation: winner-pop 0.35s cubic-bezier(0.2, 1.4, 0.35, 1) both;
+}
+
+@keyframes ticker-in {
+  0% { opacity: 0; transform: scale(0.4); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.animate-ticker-in {
+  animation: ticker-in 0.3s cubic-bezier(0.2, 1.5, 0.35, 1) both;
+}
+
+@keyframes urgent-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+.animate-urgent-pulse {
+  animation: urgent-pulse 0.55s ease-in-out infinite;
+}
+
+@keyframes correct-glow {
+  from { filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.55)); }
+  to { filter: drop-shadow(0 0 28px rgba(52, 211, 153, 0.98)); }
+}
+.animate-correct-glow {
+  animation: correct-glow 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes prize-ring {
+  0% { transform: scale(0.45); opacity: 0.75; }
+  100% { transform: scale(3.1); opacity: 0; }
+}
+.animate-prize-ring {
+  animation: prize-ring 2.4s ease-out infinite;
+}
+
+@keyframes subtle-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.animate-subtle-float {
+  animation: subtle-float 3s ease-in-out infinite;
+}
+
+@keyframes stage-rays-spin {
+  0% { transform: translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+.animate-stage-rays {
+  animation: stage-rays-spin 42s linear infinite;
+}
+
+@keyframes border-breathe {
+  0%, 100% { box-shadow: 0 18px 56px rgba(0, 0, 0, 0.62), 0 0 36px rgba(255, 200, 56, 0.34); }
+  50% { box-shadow: 0 22px 64px rgba(0, 0, 0, 0.68), 0 0 64px rgba(255, 212, 82, 0.62); }
+}
+.animate-border-breathe {
+  animation: border-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes urgent-border {
+  0%, 100% { box-shadow: 0 0 30px rgba(244, 63, 94, 0.45); }
+  50% { box-shadow: 0 0 70px rgba(244, 63, 94, 0.92); }
+}
+.animate-urgent-border {
+  animation: urgent-border 0.55s ease-in-out infinite;
+}
+
+@keyframes keycap-shimmer {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.16); }
+}
+.animate-keycap {
+  animation: keycap-shimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes prize-shimmer {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.15); }
+}
+.animate-prize-shimmer {
+  animation: prize-shimmer 2.4s ease-in-out infinite;
+}
+
+/* Range input clean styling */
+input[type="range"].studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+}
+input[type="range"].studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffd452;
+  cursor: pointer;
+  border: 2px solid #2b1300;
+}
+
+/* Thin dark scrollbars for host panel / setup */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}

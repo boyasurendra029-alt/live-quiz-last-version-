@@ -1,0 +1,6 @@
+{
+  "name": "Live కోటీశ్వర Quiz",
+  "description": "Telugu KBC-style live quiz redesigned for YouTube Shorts Live (9:16) with Question-First hierarchy, full-width options, safe-zone Top 3 leaderboard, real YouTube live chat integration, and host studio controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
