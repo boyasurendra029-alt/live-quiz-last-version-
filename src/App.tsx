@@ -520,7 +520,7 @@ export default function App() {
       if (tickerRef.current.length > 8) tickerRef.current.length = 8;
       changed = true;
       const now = performance.now();
-      if (now - lastPopRef.current > 150) {
+      if (now - lastPopRef.current > 80) {
         window.SFX?.fx.chatPop();
         lastPopRef.current = now;
       }
@@ -653,6 +653,9 @@ export default function App() {
       await waitStep(isMilestone ? 2100 : 1450);
 
       // 2) Reveal Question FIRST (viewer immediately sees full-width Question!)
+      // Accept chat answers right away so fast commenters are never dropped!
+      acceptingRef.current = true;
+      qStartRef.current = performance.now();
       setStage((s) => ({
         ...s,
         showPanel: false,
@@ -664,19 +667,17 @@ export default function App() {
       triggerBeat('gold');
       window.SFX?.fx.questionShow();
       if (cfgRef.current.speak) window.SFX?.speak(q.q);
-      await waitStep(cfgRef.current.speak ? 3000 : 1100);
+      await waitStep(cfgRef.current.speak ? 2400 : 750);
 
       // 3) Pop Options A -> B -> C -> D smoothly below Question
       for (let i = 0; i < 4; i++) {
         setStage((s) => ({ ...s, revealedOpts: i + 1 }));
         window.SFX?.fx.optionPop(i);
-        await waitStep(340);
+        await waitStep(220);
       }
-      await waitStep(220);
+      await waitStep(80);
 
-      // 4) Open Answering Window & Start Countdown
-      acceptingRef.current = true;
-      qStartRef.current = performance.now();
+      // 4) Start Countdown
       window.SFX?.startMusic();
       let lastSec = -1;
       await waitStep(qTimeSec * 1000, (frac, leftMs) => {

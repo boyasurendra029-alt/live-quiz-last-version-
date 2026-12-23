@@ -40,10 +40,15 @@ export class YouTubeChatClient implements ChatSource {
 
   private async loop(): Promise<void> {
     while (this.running) {
-      let waitMs = 2000;
+      const startedAt = performance.now();
+      let waitMs = 600;
+      const ctrl = new AbortController();
+      const timeoutId = window.setTimeout(() => ctrl.abort(), 6500);
       try {
         const r = await fetch('/api/chat', {
           method: 'POST',
+          cache: 'no-store',
+          signal: ctrl.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ video: this.video, apiKey: this.apiKey, state: this.state }),
         });
@@ -53,7 +58,6 @@ export class YouTubeChatClient implements ChatSource {
 
         if (j.ok) {
           this.state = j.state;
-          waitMs = j.wait || 2000;
           this.errors = 0;
           const fresh: ChatMessage[] = [];
           for (const m of (j.messages || []) as ChatMessage[]) {
@@ -66,21 +70,25 @@ export class YouTubeChatClient implements ChatSource {
           }
           this.onStatus({ level: 'ok', text: 'Chat connected' });
           if (fresh.length) this.onMessages(fresh);
+          const target = fresh.length > 0 ? Math.min(j.wait || 350, 350) : Math.min(j.wait || 600, 700);
+          waitMs = Math.max(120, target - (performance.now() - startedAt));
         } else if (j.reinit) {
           this.state = null;
-          waitMs = 800;
+          waitMs = 250;
         } else {
           this.errors++;
-          waitMs = Math.min(12000, 3000 + this.errors * 1500);
+          waitMs = Math.min(6000, 1000 + this.errors * 1000);
           this.onStatus({ level: 'error', text: j.message || 'Chat error' });
         }
       } catch {
         this.errors++;
-        waitMs = Math.min(12000, 3000 + this.errors * 1500);
+        waitMs = Math.min(6000, 1000 + this.errors * 1000);
         this.onStatus({
           level: 'error',
           text: 'Live chat server కి connect కాలేదు — Demo mode try చేయండి.',
         });
+      } finally {
+        window.clearTimeout(timeoutId);
       }
       await new Promise((res) => setTimeout(res, waitMs));
     }

@@ -71,12 +71,58 @@ export function extractVideoId(input: string): string | null {
   return null;
 }
 
+const EMOJI_CHOICE_MAP: Array<[RegExp, number]> = [
+  [/[\u{1F170}\u{1F1E6}]/u, 0], // 🅰 / 🇦
+  [/[\u{1F171}\u{1F1E7}]/u, 1], // 🅱 / 🇧
+  [/[\u{1F1E8}]/u, 2], // 🇨
+  [/[\u{1F1E9}]/u, 3], // 🇩
+  [/1\u20E3/u, 0], // 1️⃣
+  [/2\u20E3/u, 1], // 2️⃣
+  [/3\u20E3/u, 2], // 3️⃣
+  [/4\u20E3/u, 3], // 4️⃣
+];
+
 export function parseChoice(text: string): number {
-  const t = String(text || '').trim().toLowerCase();
-  if (!t || t.length > 14) return -1;
-  const m = t.match(/^(?:option|opt|answer|ans)?\s*[:\-]?\s*\(?([abcd1-4])\)?[.)!]*$/);
-  if (!m) return -1;
-  const c = m[1];
+  const raw = String(text || '')
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF]/g, '')
+    .trim();
+  if (!raw) return -1;
+
+  // Check standalone letter / regional / keycap emojis (e.g. 🅰️, 🅱️, 🇦, 1️⃣)
+  const strippedEmojiOnly = raw.replace(/\s+/g, '');
+  if (strippedEmojiOnly.length <= 4) {
+    for (const [re, idx] of EMOJI_CHOICE_MAP) {
+      if (re.test(strippedEmojiOnly)) return idx;
+    }
+  }
+
+  let t = raw
+    // Strip leading @reply mention when someone replies in YouTube chat
+    .replace(/^@[^\s]+\s+/, '')
+    // Remove emojis/symbols so messages like "a 🔥", "b ✅", "c 👍" still count
+    .replace(/[\p{Extended_Pictographic}\u20E3]/gu, ' ')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!t || t.length > 40) return -1;
+
+  // Strip wrapping markdown/punctuation symbols (#a, *b*, "c", (d), a., b!, c?, d,)
+  t = t.replace(/^[#*_'`",.;:!?\s]+/, '').replace(/[#*_'`",.;:!?\s]+$/, '').trim();
+  if (!t) return -1;
+
+  // Handle single/repeated letters (a, aa, b, bb, c, d), digits (1-4), and common chat prefixes/suffixes
+  const m = t.match(
+    /^(?:(?:my\s+)?(?:option|opt|op|answer|ans|choice)(?:\s+is)?|is)?\s*[:\-=.]?\s*[(\[]?\s*(?:([abcd])\1*|([1-4]))\s*[)\]]?(?:\s*(?:[:\-=.]?\s*(?:sir|bro|anna|akka|garu|boss|maam|mam|pls|please|answer|ans|option|opt|final|lock|correct|sure|hai|hi)))?$/
+  );
+  if (!m) {
+    // Also accept simple exact Telugu phonetic letters for A, B, C, D
+    const teluguMap: Record<string, number> = { 'ఎ': 0, 'ఏ': 0, 'బి': 1, 'బీ': 1, 'సి': 2, 'సీ': 2, 'డి': 3, 'డీ': 3 };
+    return Object.prototype.hasOwnProperty.call(teluguMap, t) ? teluguMap[t] : -1;
+  }
+
+  const c = m[1] || m[2];
   return 'abcd'.indexOf(c) >= 0 ? 'abcd'.indexOf(c) : parseInt(c, 10) - 1;
 }
 

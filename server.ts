@@ -186,36 +186,47 @@ async function webInit(videoId: string) {
   return {
     state: { mode: 'web' as const, key, ver, token: cont.token },
     messages: parseActions(lcr.actions),
-    wait: Math.min(cont.timeoutMs, 3000),
+    wait: Math.min(cont.timeoutMs || 450, 450),
   };
 }
 
 async function webPoll(state: ChatState) {
-  const r = await fetch(
-    `https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?key=${encodeURIComponent(state.key || '')}&prettyPrint=false`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': UA,
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-      body: JSON.stringify({
-        context: { client: { clientName: 'WEB', clientVersion: state.ver, hl: 'en', gl: 'IN' } },
-        continuation: state.token,
-      }),
-    }
-  );
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7000);
+  let r: Response;
+  try {
+    r = await fetch(
+      `https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?key=${encodeURIComponent(state.key || '')}&prettyPrint=false`,
+      {
+        method: 'POST',
+        cache: 'no-store',
+        signal: ctrl.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': UA,
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        body: JSON.stringify({
+          context: { client: { clientName: 'WEB', clientVersion: state.ver, hl: 'en', gl: 'IN' } },
+          continuation: state.token,
+        }),
+      }
+    );
+  } finally {
+    clearTimeout(timer);
+  }
   if (!r.ok) throw new ChatError('REINIT', 'reinit', false);
   const j: any = await r.json();
   const lcc = j && j.continuationContents && j.continuationContents.liveChatContinuation;
   if (!lcc) throw new ChatError('REINIT', 'reinit', false);
   const cont = pickContinuation(lcc.continuations);
   if (!cont) throw new ChatError('REINIT', 'reinit', false);
+  const messages = parseActions(lcc.actions);
   return {
     state: { mode: 'web' as const, key: state.key, ver: state.ver, token: cont.token },
-    messages: parseActions(lcc.actions),
-    wait: Math.max(1200, Math.min(cont.timeoutMs, 3000)),
+    messages,
+    // Fast adaptive polling: 350ms when active, 600ms when idle
+    wait: messages.length > 0 ? 350 : 600,
   };
 }
 
@@ -278,7 +289,7 @@ async function apiPoll(state: ChatState, apiKey: string) {
   return {
     state: { mode: 'api' as const, chatId: state.chatId, pageToken: j.nextPageToken },
     messages: apiMessages(j.items),
-    wait: Math.max(3500, j.pollingIntervalMillis || 5000),
+    wait: Math.max(1500, Math.min(j.pollingIntervalMillis || 2500, 3000)),
   };
 }
 
