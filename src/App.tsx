@@ -23,6 +23,7 @@ import {
   sortBoard,
 } from './lib/quizUtils';
 import { DemoChatClient, YouTubeChatClient, type ChatSource } from './lib/chatClient';
+import { deriveImageQuery, fetchRelatedImage } from './lib/imageService';
 import { BroadcastStage } from './components/BroadcastStage';
 import { SetupScreen } from './components/SetupScreen';
 import { HostPanel } from './components/HostPanel';
@@ -65,6 +66,7 @@ const INITIAL_STAGE: StageState = {
   prize: 1000,
   prevPrize: 0,
   question: null,
+  questionImage: '',
   revealedOpts: 0,
   timerSec: 45,
   timerFrac: 1,
@@ -110,10 +112,21 @@ export default function App() {
     if (saved.overlayScrollSpeed === undefined && saved.overlayHoldSec === 8) {
       merged.overlayHoldSec = DEFAULT_STUDIO_SETTINGS.overlayHoldSec;
     }
+    // Upgrade earlier small 220/420px picture height default to hero 560px + Bottom Top 10
+    if (saved.showBottomTop10 === undefined) {
+      merged.qImageHeight = DEFAULT_STUDIO_SETTINGS.qImageHeight;
+      merged.showBottomTop10 = true;
+      merged.showTop10Screen = false;
+      merged.showTop3 = false;
+      merged.showRecent = false;
+    }
     return merged;
   });
   const showDustRef = useRef<boolean>(studio.showDust);
   const overlayHoldRef = useRef<number>(studio.overlayHoldSec);
+  const showWinnersRef = useRef<boolean>(studio.showWinnersScreen);
+  const showPrizeMoneyRef = useRef<boolean>(studio.showPrizeMoneyScreen);
+  const showTop10Ref = useRef<boolean>(studio.showTop10Screen);
   const scrollListenerRef = useRef<{
     phase: 'winners' | 'earn';
     resolve: (didScroll: boolean) => void;
@@ -125,6 +138,15 @@ export default function App() {
   useEffect(() => {
     overlayHoldRef.current = studio.overlayHoldSec;
   }, [studio.overlayHoldSec]);
+  useEffect(() => {
+    showWinnersRef.current = studio.showWinnersScreen;
+  }, [studio.showWinnersScreen]);
+  useEffect(() => {
+    showPrizeMoneyRef.current = studio.showPrizeMoneyScreen;
+  }, [studio.showPrizeMoneyScreen]);
+  useEffect(() => {
+    showTop10Ref.current = studio.showTop10Screen;
+  }, [studio.showTop10Screen]);
 
   const handleOverlayScrollComplete = useCallback(
     (phase: 'winners' | 'earn', didScroll: boolean) => {
@@ -615,6 +637,7 @@ export default function App() {
         prize,
         prevPrize,
         question: q,
+        questionImage: '',
         revealedOpts: 0,
         timerSec: qTimeSec,
         timerFrac: 1,
@@ -628,6 +651,18 @@ export default function App() {
         introLanded: false,
         earnAnimated: false,
       }));
+      // Preload related Wikipedia/Wikimedia picture in the background during the Prize Climb Intro
+      const imgQuery = deriveImageQuery(q.q, q.img, q.cat);
+      if (imgQuery) {
+        const myRunForImg = runIdRef.current;
+        const targetQText = q.q;
+        void fetchRelatedImage(imgQuery, q.cat).then((url) => {
+          if (!url || myRunForImg !== runIdRef.current) return;
+          setStage((s) =>
+            s.question && s.question.q === targetQText ? { ...s, questionImage: url } : s
+          );
+        });
+      }
       window.SFX?.fx.intro(level);
       if (isNewTier) {
         window.SFX?.fx.tierUp();
@@ -751,32 +786,38 @@ export default function App() {
       }
       LS.set('kbc2.board', boardRef.current);
 
-      scrollDoneCacheRef.current = null;
+      // Always update scores & leaderboard even if Winners/Prize Money screens are turned OFF
+      const updatedBoard = sortBoard(boardRef.current);
       setStage((s) => ({
         ...s,
-        phase: 'winners',
         winners,
-        showPanel: true,
-        leaderboard: sortBoard(boardRef.current),
+        leaderboard: updatedBoard,
         flashUids: flash,
       }));
 
-      if (!winners.length) {
-        window.SFX?.fx.wrongAll();
-        await waitStep(Math.max(2200, holdMs * 0.75));
-      } else {
-        window.SFX?.fx.winnersIn();
-        for (let i = 0; i < Math.min(winners.length, 10); i++) {
-          window.setTimeout(() => window.SFX?.fx.winnerPop(i), (140 * i + 180) / speed);
-        }
-        const winRes = await waitScrollPhase('winners', holdMs);
-        if (winRes !== 'skip' && winners.length > 12) {
-          await waitStep(450);
-        }
-
-        // 8) Earnings Roll-up Panel — advances right after full scroll finishes
+      // 7) Winners Screen (can be toggled ON / OFF live)
+      if (showWinnersRef.current) {
         scrollDoneCacheRef.current = null;
-        setStage((s) => ({ ...s, phase: 'earn', earnAnimated: false }));
+        setStage((s) => ({ ...s, phase: 'winners', showPanel: true }));
+        if (!winners.length) {
+          window.SFX?.fx.wrongAll();
+          await waitStep(Math.max(2200, holdMs * 0.75));
+        } else {
+          window.SFX?.fx.winnersIn();
+          for (let i = 0; i < Math.min(winners.length, 10); i++) {
+            window.setTimeout(() => window.SFX?.fx.winnerPop(i), (140 * i + 180) / speed);
+          }
+          const winRes = await waitScrollPhase('winners', holdMs);
+          if (winRes !== 'skip' && winners.length > 12) {
+            await waitStep(450);
+          }
+        }
+      }
+
+      // 8) Prize Money / Earnings Screen (can be toggled ON / OFF live)
+      if (showPrizeMoneyRef.current && winners.length > 0) {
+        scrollDoneCacheRef.current = null;
+        setStage((s) => ({ ...s, phase: 'earn', showPanel: true, earnAnimated: false }));
         window.SFX?.fx.sparkle();
         coinShower(540, 740, 44);
         const earnAnimTimer = window.setTimeout(() => {
@@ -795,9 +836,9 @@ export default function App() {
         }
       }
 
-      // 9) Top 10 Leaderboard Panel (crisp, fast pacing controlled by Screen Hold Time)
-      const top = sortBoard(boardRef.current).slice(0, 10);
-      if (top.length > 0) {
+      // 9) Top 10 Leaderboard Screen (can be toggled ON / OFF live)
+      const top = updatedBoard.slice(0, 10);
+      if (showTop10Ref.current && top.length > 0) {
         setStage((s) => ({ ...s, phase: 'leaderboard', showPanel: true, leaderboard: top }));
         window.SFX?.fx.leaderboard();
         top.forEach((_, i) => {

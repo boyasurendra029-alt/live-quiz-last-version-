@@ -16,6 +16,7 @@ import {
   Sliders,
   Layers,
   Gamepad2,
+  Image as ImageIcon,
 } from 'lucide-react';
 import type { ChatStatus } from '../types';
 import {
@@ -99,6 +100,11 @@ export const HostPanel: React.FC<HostPanelProps> = ({
   ];
 
   const sectionToggles: Array<{ key: keyof StudioSettings; label: string }> = [
+    { key: 'showQuestionImage', label: 'Related Picture (Above Q)' },
+    { key: 'showBottomTop10', label: 'Top 10 Leaderboard (Bottom)' },
+    { key: 'showWinnersScreen', label: 'Winners Screen (Correct Answerers)' },
+    { key: 'showPrizeMoneyScreen', label: 'Prize Money Screen (Earnings)' },
+    { key: 'showTop10Screen', label: 'Separate Full Top 10 Screen' },
     { key: 'showHeader', label: 'Top Header (Show Name)' },
     { key: 'showHeaderMeta', label: 'Q# & Players Counter' },
     { key: 'showPrizeBadge', label: 'Prize Money Badge' },
@@ -279,6 +285,42 @@ export const HostPanel: React.FC<HostPanelProps> = ({
               </div>
               <button
                 type="button"
+                onClick={() => onUpdateSettings('showQuestionImage', !settings.showQuestionImage)}
+                className={`w-full px-3 py-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+                  settings.showQuestionImage
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                    : 'bg-white/[0.04] border-white/12 text-indigo-200 hover:bg-white/[0.08]'
+                }`}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                Question Pictures: {settings.showQuestionImage ? 'ON' : 'OFF'}
+              </button>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { key: 'showWinnersScreen' as const, label: 'Winners' },
+                  { key: 'showPrizeMoneyScreen' as const, label: 'Prize Money' },
+                  { key: 'showBottomTop10' as const, label: 'Bottom Top 10' },
+                  { key: 'showTop10Screen' as const, label: 'Full Top 10' },
+                ].map((item) => {
+                  const on = settings[item.key];
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => onUpdateSettings(item.key, !on)}
+                      className={`py-2 px-2 rounded-lg border text-[10.5px] font-bold transition cursor-pointer whitespace-nowrap ${
+                        on
+                          ? 'bg-emerald-500/20 border-emerald-400/80 text-emerald-200'
+                          : 'bg-white/[0.04] border-white/12 text-indigo-300/75 hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      {item.label}: {on ? 'ON' : 'OFF'}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
                 onClick={onEnterCleanMode}
                 className="w-full px-3 py-2.5 rounded-lg border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] text-xs font-bold text-indigo-100 flex items-center justify-center gap-2 transition cursor-pointer"
               >
@@ -410,6 +452,7 @@ export const HostPanel: React.FC<HostPanelProps> = ({
                 { key: 'qFontSize' as const, label: 'Question Text Size', min: 44, max: 116, step: 2, unit: 'px' },
                 { key: 'oFontSize' as const, label: 'Options Text Size', min: 34, max: 90, step: 2, unit: 'px' },
                 { key: 'qHeight' as const, label: 'Question Card Height', min: 260, max: 540, step: 4, unit: 'px' },
+                { key: 'qImageHeight' as const, label: 'Hero Picture Height', min: 240, max: 760, step: 10, unit: 'px' },
                 { key: 'optsHeight' as const, label: 'Options Area Height', min: 360, max: 660, step: 4, unit: 'px' },
                 { key: 'radius' as const, label: 'Corner Roundness', min: 0, max: 40, step: 2, unit: 'px' },
                 { key: 'top3Scale' as const, label: 'Top 3 Section Size', min: 0.75, max: 1.2, step: 0.05, unit: '×' },
@@ -439,6 +482,31 @@ export const HostPanel: React.FC<HostPanelProps> = ({
               <p className="text-[10.5px] leading-snug text-indigo-200/70 pt-0.5">
                 Scrolling winners/earnings lists automatically advance right after the full scroll finishes.
               </p>
+              <div className="pt-2 border-t border-white/10">
+                <div className="text-[11px] font-semibold text-indigo-100 mb-1.5">
+                  Hero Picture Fit Mode
+                </div>
+                <div className="grid grid-cols-3 gap-1 bg-[#08041c] p-1 rounded-lg border border-white/10">
+                  {[
+                    { id: 'auto' as const, label: 'Smart Auto' },
+                    { id: 'cover' as const, label: 'Fill Wide' },
+                    { id: 'contain' as const, label: 'Full Fit' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => onUpdateSettings('imageFitMode', m.id)}
+                      className={`py-1.5 rounded-md text-[10.5px] font-bold transition cursor-pointer ${
+                        settings.imageFitMode === m.id
+                          ? 'bg-[#ffd452] text-[#281100]'
+                          : 'text-indigo-200/80 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div className="space-y-2.5 rounded-xl bg-white/[0.04] border border-white/10 p-3">

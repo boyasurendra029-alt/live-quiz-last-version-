@@ -331,6 +331,126 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
+const IMG_UA = 'LiveKoteswaraQuiz/1.0 (quiz image lookup)';
+const imgCache = new Map<string, { url: string; title: string; ts: number }>();
+
+function isBadQuizImg(url: string): boolean {
+  if (!url) return true;
+  const low = url.toLowerCase();
+  return (
+    low.includes('disambig') ||
+    low.includes('question_book') ||
+    low.includes('ambox') ||
+    low.includes('commons-logo') ||
+    low.includes('wikimedia-logo') ||
+    low.includes('no_image') ||
+    low.includes('edit-clear') ||
+    low.includes('symbol_question') ||
+    low.includes('padlock') ||
+    low.includes('logo.svg') ||
+    low.includes('_logo') ||
+    low.includes('.svg') ||
+    low.includes('diagram') ||
+    low.includes('flowchart') ||
+    low.includes('chart') ||
+    low.includes('graph') ||
+    low.includes('schema') ||
+    low.includes('formula') ||
+    low.includes('equation') ||
+    low.includes('timeline') ||
+    low.includes('units_of_time') ||
+    low.includes('vector') ||
+    low.includes('icon_') ||
+    low.includes('blank_map') ||
+    low.endsWith('.ogv') ||
+    low.endsWith('.webm')
+  );
+}
+
+async function fetchImgJson(url: string): Promise<any | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4500);
+  try {
+    const r = await fetch(url, {
+      signal: ctrl.signal,
+      headers: { 'User-Agent': IMG_UA, Accept: 'application/json' },
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function lookupQuizImage(rawQuery: string): Promise<{ url: string; title: string }> {
+  const query = rawQuery.trim().slice(0, 100);
+  if (!query) return { url: '', title: '' };
+  const key = query.toLowerCase();
+  const hit = imgCache.get(key);
+  if (hit && Date.now() - hit.ts < 1000 * 60 * 60 * 12) return { url: hit.url, title: hit.title };
+
+  const trySummary = async (lang: 'en' | 'te') => {
+    const d = await fetchImgJson(
+      `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query.replace(/\s+/g, '_'))}`
+    );
+    if (!d || d.type === 'disambiguation') return null;
+    const u = (d.thumbnail && d.thumbnail.source) || (d.originalimage && d.originalimage.source) || '';
+    return u && !isBadQuizImg(u) ? { url: u, title: String(d.title || query) } : null;
+  };
+  const trySearch = async (lang: 'en' | 'te') => {
+    const d = await fetchImgJson(
+      `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(
+        query
+      )}&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=960&pilicense=any`
+    );
+    const pages = d && d.query && d.query.pages ? Object.values<any>(d.query.pages) : [];
+    pages.sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) {
+      const u = p && p.thumbnail && p.thumbnail.source;
+      if (u && !isBadQuizImg(u)) return { url: u, title: String(p.title || query) };
+    }
+    return null;
+  };
+  const tryCommons = async () => {
+    const d = await fetchImgJson(
+      `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+        query + ' filetype:bitmap -diagram -chart -flowchart -graph -logo -icon -map -formula'
+      )}&gsrlimit=6&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=960`
+    );
+    const pages = d && d.query && d.query.pages ? Object.values<any>(d.query.pages) : [];
+    pages.sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) {
+      const info = p && p.imageinfo && p.imageinfo[0];
+      if (info && info.width && info.width < 280) continue;
+      const u = info && (info.thumburl || info.url || '');
+      if (u && !isBadQuizImg(u)) return { url: u, title: String(p.title || query).replace(/^File:/i, '') };
+    }
+    return null;
+  };
+
+  const isTelugu = /[\u0C00-\u0C7F]/.test(query);
+  const found = isTelugu
+    ? (await trySearch('te')) || (await trySearch('en'))
+    : (await trySummary('en')) || (await trySearch('en')) || (await tryCommons());
+  const result = found || { url: '', title: '' };
+  if (imgCache.size > 500) imgCache.clear();
+  imgCache.set(key, { ...result, ts: Date.now() });
+  return result;
+}
+
+app.get('/api/image', async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  const q = String(req.query.q || '').trim();
+  if (!q) {
+    res.status(200).json({ ok: false, url: '' });
+    return;
+  }
+  const result = await lookupQuizImage(q);
+  res.status(200).json({ ok: Boolean(result.url), ...result });
+});
+
 const isProd = process.env.NODE_ENV === 'production';
 const port = Number(process.env.PORT || 3000);
 

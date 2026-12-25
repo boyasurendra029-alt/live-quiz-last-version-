@@ -1,6 +1,7 @@
 import type { TemplateId, ThemeId, Top3TemplateId } from './themes';
 
 export type Top3Placement = 'bottom' | 'above-timer' | 'top';
+export type ImageFitMode = 'auto' | 'cover' | 'contain';
 
 export interface StudioSettings {
   themeId: ThemeId;
@@ -9,6 +10,7 @@ export interface StudioSettings {
   top3Placement: Top3Placement;
   top3Scale: number; // 0.75..1.25
   top3AvatarSize: number; // 36..80
+  imageFitMode: ImageFitMode;
 
   // Overlay pacing: fast crisp hold for static screens + adjustable scroll speed (advances after full scroll)
   overlayHoldSec: number; // 2..15s
@@ -19,9 +21,15 @@ export interface StudioSettings {
   oFontSize: number;
   qHeight: number;
   optsHeight: number;
+  qImageHeight: number;
   radius: number;
 
   // Section visibility toggles
+  showQuestionImage: boolean;
+  showBottomTop10: boolean;
+  showWinnersScreen: boolean;
+  showPrizeMoneyScreen: boolean;
+  showTop10Screen: boolean;
   showHeader: boolean;
   showHeaderMeta: boolean;
   showPrizeBadge: boolean;
@@ -50,6 +58,7 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   top3Placement: 'bottom',
   top3Scale: 1,
   top3AvatarSize: 56,
+  imageFitMode: 'auto',
 
   overlayHoldSec: 4,
   overlayScrollSpeed: 220,
@@ -58,7 +67,14 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   oFontSize: 62,
   qHeight: 396,
   optsHeight: 532,
+  qImageHeight: 560,
   radius: 28,
+
+  showQuestionImage: true,
+  showBottomTop10: true,
+  showWinnersScreen: true,
+  showPrizeMoneyScreen: true,
+  showTop10Screen: false,
 
   showHeader: true,
   showHeaderMeta: true,
@@ -67,8 +83,8 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   showTimerBar: true,
   showKeycaps: true,
   showVoteCount: true,
-  showTop3: true,
-  showRecent: true,
+  showTop3: false,
+  showRecent: false,
   showFooter: true,
   showRays: true,
   showDust: true,

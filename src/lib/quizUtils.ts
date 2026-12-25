@@ -163,17 +163,18 @@ interface CandidateItem {
   a?: string;
   d?: string[];
   cat: string;
+  img?: string;
 }
 
 function candidatesForTier(tier: number, custom: CustomQuestion[]): CandidateItem[] {
   const out: CandidateItem[] = [];
   const staticTier = (window.QUESTIONS && window.QUESTIONS[tier]) || [];
   const genTier = (window.GENERATED && window.GENERATED[tier]) || [];
-  staticTier.forEach((x) => out.push({ q: x.q, o: x.o, cat: 'gk' }));
+  staticTier.forEach((x) => out.push({ q: x.q, o: x.o, cat: x.cat || 'gk', img: x.img }));
   genTier.forEach((g) => out.push({ q: g.q, a: g.a, d: g.d, cat: g.cat }));
   custom.forEach((c) => {
     if (!c.level || tierOf(Number(c.level) - 1) === tier) {
-      out.push({ q: c.q, o: c.o, cat: 'custom' });
+      out.push({ q: c.q, o: c.o, cat: 'custom', img: c.img });
     }
   });
   const seen = new Set<string>();
@@ -238,6 +239,7 @@ export function pickQuestion(
     correct: shuffled.findIndex((o) => o.correct),
     cat: item.cat,
     tier,
+    img: item.img,
   };
 }
 

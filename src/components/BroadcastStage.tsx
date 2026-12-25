@@ -1,10 +1,11 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Users, Pause, CheckCircle2, Lock } from 'lucide-react';
 import type { StageState } from '../types';
 import type { QuizTheme } from '../lib/themes';
 import type { StudioSettings } from '../lib/studioConfig';
 import { Avatar } from './Avatar';
 import { Top3Section } from './Top3Section';
+import { BottomTop10 } from './BottomTop10';
 import { StageOverlays } from './StageOverlays';
 import { YouTubeOverlayMock } from './YouTubeOverlayMock';
 import { fmtShort } from '../lib/quizUtils';
@@ -42,22 +43,49 @@ const FitText: React.FC<{
     const wrap = wrapRef.current;
     const inner = innerRef.current;
     if (!wrap || !inner) return;
-    const maxH = wrap.clientHeight;
-    const maxW = wrap.clientWidth;
-    if (maxH <= 0 || maxW <= 0) return;
 
-    let size = targetSize;
-    inner.style.fontSize = `${size}px`;
-    let guard = 0;
-    while (
-      (inner.scrollHeight > maxH + 2 || inner.scrollWidth > maxW + 2) &&
-      size > minSize &&
-      guard++ < 44
-    ) {
-      size -= 2;
+    let rafId = 0;
+    let lastW = 0;
+    let lastH = 0;
+
+    const fit = () => {
+      const maxH = wrap.clientHeight;
+      const maxW = wrap.clientWidth;
+      if (maxH <= 0 || maxW <= 0) return;
+      lastW = maxW;
+      lastH = maxH;
+
+      let size = targetSize;
       inner.style.fontSize = `${size}px`;
-    }
-  }, [text, targetSize, minSize]);
+      let guard = 0;
+      while (
+        (inner.scrollHeight > maxH - 6 || inner.scrollWidth > maxW - 4) &&
+        size > minSize &&
+        guard++ < 56
+      ) {
+        size -= 2;
+        inner.style.fontSize = `${size}px`;
+      }
+    };
+
+    fit();
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect && Math.round(rect.width) === lastW && Math.round(rect.height) === lastH) {
+        return;
+      }
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        fit();
+      });
+    });
+    ro.observe(wrap);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [text, targetSize, minSize, lineHeight]);
 
   return (
     <div
@@ -95,6 +123,7 @@ export const BroadcastStage: React.FC<BroadcastStageProps> = ({
   onOverlayScrollComplete,
 }) => {
   const { templateId } = settings;
+  const [imgRatio, setImgRatio] = useState<number>(1);
   const totalVotes = state.optionCounts.reduce((a, b) => a + b, 0);
   const isQuestionVisible = state.phase !== 'idle' && state.phase !== 'intro';
   const isLocked = state.phase === 'lock';
@@ -166,6 +195,48 @@ export const BroadcastStage: React.FC<BroadcastStageProps> = ({
   const showAnyHeader = settings.showHeader && (settings.customShowName.trim() || settings.showHeaderMeta || settings.showPrizeBadge);
   const mainTop = showAnyHeader ? 204 : 128;
   const mainHeight = showAnyHeader ? 1278 : 1354;
+
+  const hasVisibleImage =
+    settings.showQuestionImage && Boolean(state.questionImage) && isQuestionVisible;
+
+  // Dynamic safe-zone vertical budget: the IMAGE is the main scroll-stopping hook (MUCH taller than Question box!),
+  // while Question + Options + Timer + optional Bottom Top 10 all fit cleanly inside 1080×1920 with zero clipping.
+  const estTop3Height =
+    settings.showTop3 && !isFocus ? Math.round(112 * settings.top3Scale) + 12 : 0;
+  const estBottomTop10H =
+    settings.showBottomTop10 && state.leaderboard.length > 0 ? 214 + 10 : 0;
+  const estTimerHeight = settings.showTimerBar ? 82 + 12 : 0;
+  const estRecentHeight = settings.showRecent ? 50 + 10 : 0;
+  const estFooterHeight =
+    settings.showFooter && (settings.customFooterLeft.trim() || settings.customFooterRight.trim())
+      ? 24
+      : 0;
+  const splitPrizeH = isSplitHeader && settings.showPrizeBadge ? 64 : 0;
+  const fixedChromeH =
+    estTop3Height + estBottomTop10H + estTimerHeight + estRecentHeight + estFooterHeight + splitPrizeH;
+  const availMainForCards = Math.max(660, mainHeight - fixedChromeH - 22);
+
+  const desiredImgH = Math.max(240, Math.min(760, settings.qImageHeight || 560));
+  const minQWithImg = 166;
+  const minOptsWithImg = isGrid2x2 ? 256 : 300;
+  const imgBoxHeight = hasVisibleImage
+    ? Math.max(240, Math.min(desiredImgH, availMainForCards - minQWithImg - minOptsWithImg))
+    : 0;
+  const remainingAfterImg = hasVisibleImage ? availMainForCards - imgBoxHeight : availMainForCards;
+  const effectiveQHeight = hasVisibleImage
+    ? Math.max(minQWithImg, Math.min(Math.round(imgBoxHeight * 0.44), Math.round(remainingAfterImg * 0.39)))
+    : settings.qHeight;
+  const effectiveOptsHeight = hasVisibleImage
+    ? Math.max(minOptsWithImg, remainingAfterImg - effectiveQHeight)
+    : settings.optsHeight;
+
+  // Smart hero image sizing:
+  // - 'cover': fills entire box edge-to-edge (cropped nicely from top so faces aren't cut)
+  // - 'contain': full image always visible, zooms small images UP and scales big ones DOWN
+  // - 'auto': wide/landscape photos fill edge-to-edge; portrait posters show 100% fully at giant hero size
+  const useCoverMode =
+    settings.imageFitMode === 'cover' ||
+    (settings.imageFitMode === 'auto' && imgRatio >= 1.12);
 
   const timerCtaBlock = settings.showTimerBar ? (
     <section
@@ -433,11 +504,63 @@ export const BroadcastStage: React.FC<BroadcastStageProps> = ({
           {/* Template 9: Timer Top */}
           {isTopTimer && timerCtaBlock && <div className="mb-[14px]">{timerCtaBlock}</div>}
 
+          {/* ======================== 1.5 OPTIONAL RELATED PICTURE (ABOVE QUESTION) ======================== */}
+          {hasVisibleImage && (
+            <section
+              className="relative w-full shrink-0 mb-[10px] overflow-hidden"
+              style={{
+                height: imgBoxHeight,
+                borderRadius: diamondClip ? 0 : Math.min(28, qRadius),
+                clipPath: diamondClip,
+                padding: isMinimalPro ? 0 : isFrame ? 6 : 3,
+                background: isMinimalPro ? 'transparent' : theme.qOuter,
+                boxShadow: theme.isLight
+                  ? '0 10px 26px rgba(15,23,42,0.14)'
+                  : '0 12px 34px rgba(0,0,0,0.48)',
+              }}
+            >
+              <div
+                className="relative w-full h-full overflow-hidden flex items-center justify-center bg-[#09061a]"
+                style={{
+                  borderRadius: diamondClip ? 0 : Math.max(4, Math.min(24, qRadius - 3)),
+                  clipPath: diamondClip,
+                }}
+              >
+                {/* Rich saturated ambient fill behind portrait movie posters so the whole hero frame pops */}
+                {!useCoverMode && (
+                  <img
+                    src={state.questionImage}
+                    alt=""
+                    aria-hidden="true"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover scale-150 blur-2xl saturate-150 brightness-90 opacity-80"
+                  />
+                )}
+                <img
+                  src={state.questionImage}
+                  alt={state.question?.q || 'Question visual'}
+                  referrerPolicy="no-referrer"
+                  onLoad={(e) => {
+                    const el = e.currentTarget;
+                    if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+                      setImgRatio(el.naturalWidth / el.naturalHeight);
+                    }
+                  }}
+                  className={`relative z-10 w-full h-full ${
+                    useCoverMode
+                      ? 'object-cover object-top'
+                      : 'object-contain drop-shadow-[0_12px_32px_rgba(0,0,0,0.65)]'
+                  }`}
+                />
+              </div>
+            </section>
+          )}
+
           {/* ======================== 2. HERO QUESTION CARD ======================== */}
           <section
             className="relative w-full shrink-0 overflow-hidden"
             style={{
-              height: settings.qHeight,
+              height: effectiveQHeight,
               borderRadius: diamondClip ? 0 : qRadius,
               clipPath: diamondClip,
               padding: isMinimalPro ? 0 : isFrame ? 8 : isRibbon ? '4px 0' : 4,
@@ -489,16 +612,18 @@ export const BroadcastStage: React.FC<BroadcastStageProps> = ({
               )}
 
               <div
-                className={`flex-1 px-9 py-6 transition-opacity duration-300 ${
+                className={`flex-1 min-h-0 px-7 ${
+                  hasVisibleImage ? 'py-3' : 'py-6'
+                } transition-opacity duration-300 ${
                   isQuestionVisible && state.question ? 'opacity-100' : 'opacity-0'
                 }`}
               >
                 <FitText
                   text={state.question?.q || ''}
                   targetSize={settings.qFontSize}
-                  minSize={30}
+                  minSize={20}
                   align="center"
-                  lineHeight={1.24}
+                  lineHeight={hasVisibleImage ? 1.18 : 1.24}
                   color={qCardTextColor}
                   shadow={qTextShadow}
                 />
@@ -513,7 +638,7 @@ export const BroadcastStage: React.FC<BroadcastStageProps> = ({
                 ? 'grid grid-cols-2 grid-rows-2 gap-[16px]'
                 : 'flex flex-col gap-[13px]'
             }`}
-            style={{ height: settings.optsHeight }}
+            style={{ height: effectiveOptsHeight }}
           >
             {[0, 1, 2, 3].map((i) => {
               const opt = state.question?.opts[i];
@@ -691,6 +816,16 @@ export const BroadcastStage: React.FC<BroadcastStageProps> = ({
 
           {/* Top 3 placement: BOTTOM (default, below Options & Timer) */}
           {settings.top3Placement === 'bottom' && top3Block}
+
+          {/* ======================== 4.5 BOTTOM TOP 10 LEADERBOARD (NO SEPARATE SCREEN NEEDED!) ======================== */}
+          {settings.showBottomTop10 && (
+            <BottomTop10
+              leaderboard={state.leaderboard}
+              theme={theme}
+              radius={settings.radius}
+              isGlass={isGlass}
+            />
+          )}
 
           {/* ======================== 5. RECENT ANSWERERS (REMOVABLE!) ======================== */}
           {settings.showRecent && (

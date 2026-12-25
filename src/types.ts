@@ -48,6 +48,7 @@ export interface ActiveQuestion {
   correct: number;
   cat: string;
   tier: number;
+  img?: string;
 }
 
 export interface ViewerAnswer {
@@ -79,6 +80,7 @@ export interface CustomQuestion {
   level?: number;
   q: string;
   o: string[];
+  img?: string;
 }
 
 export interface StageState {
@@ -88,6 +90,7 @@ export interface StageState {
   prize: number;
   prevPrize: number;
   question: ActiveQuestion | null;
+  questionImage: string;
   revealedOpts: number;
   timerSec: number;
   timerFrac: number;
@@ -112,7 +115,7 @@ declare global {
     PRIZES: number[];
     NICE_PRIZES?: number[];
     TOTAL_Q: number;
-    QUESTIONS: Array<Array<{ q: string; o: string[] }>>;
+    QUESTIONS: Array<Array<{ q: string; o: string[]; img?: string; cat?: string }>>;
     GENERATED: Array<Array<{ q: string; a: string; d: string[]; cat: string }>>;
     SFX?: {
       init: () => void;
